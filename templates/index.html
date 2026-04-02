@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>🛡️ كاشف الروابط</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0a0e1a; --surface:#111827; --surface2:#1a2235; --border:#1e2d45;
+  --accent:#00d4ff; --accent2:#7c3aed;
+  --safe:#10b981; --low:#f59e0b; --medium:#f97316; --danger:#ef4444;
+  --text:#e2e8f0; --text2:#94a3b8;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Tajawal',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+body::before {
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background: radial-gradient(ellipse 80% 50% at 20% 10%,rgba(0,212,255,.06) 0%,transparent 60%),
+              radial-gradient(ellipse 60% 40% at 80% 80%,rgba(124,58,237,.06) 0%,transparent 60%);
+}
+.wrap { max-width:680px; margin:0 auto; padding:0 14px 90px; position:relative; z-index:1; }
+
+/* ---- Header ---- */
+.hdr { text-align:center; padding:32px 0 22px; }
+.hdr-badge { display:inline-flex; align-items:center; gap:6px; background:rgba(0,212,255,.08);
+  border:1px solid rgba(0,212,255,.2); border-radius:50px; padding:5px 14px;
+  font-size:11px; color:var(--accent); margin-bottom:14px; letter-spacing:1px; }
+.hdr h1 { font-size:clamp(24px,6vw,36px); font-weight:900; line-height:1.2;
+  background:linear-gradient(135deg,#fff 0%,var(--accent) 50%,var(--accent2) 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:6px; }
+.hdr p { color:var(--text2); font-size:13px; }
+
+/* ---- Stats ---- */
+.stats { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:16px; }
+.stat { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 6px; text-align:center; }
+.stat b { display:block; font-size:20px; font-weight:800; line-height:1; }
+.stat s { display:block; font-size:10px; color:var(--text2); margin-top:3px; text-decoration:none; }
+.stat.t b{color:var(--accent)} .stat.g b{color:var(--safe)} .stat.o b{color:var(--medium)} .stat.r b{color:var(--danger)}
+
+/* ---- Input ---- */
+.card { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:18px; margin-bottom:14px; }
+.lbl { font-size:12px; color:var(--text2); margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+.row { display:flex; gap:10px; }
+input[type=text] {
+  flex:1; background:var(--surface2); border:1.5px solid var(--border);
+  border-radius:11px; padding:13px 14px; color:var(--text);
+  font-family:'Tajawal',sans-serif; font-size:14px; outline:none;
+  transition:border-color .2s; direction:ltr; text-align:left;
+}
+input[type=text]:focus { border-color:var(--accent); }
+input[type=text]::placeholder { color:#4a5568; }
+.btn-scan {
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none; border-radius:11px; padding:0 20px;
+  color:#fff; font-family:'Tajawal',sans-serif; font-size:15px; font-weight:700;
+  cursor:pointer; min-width:80px; transition:opacity .15s,transform .15s;
+}
+.btn-scan:active { transform:scale(.96); }
+.btn-scan:disabled { opacity:.5; cursor:not-allowed; }
+
+/* ---- Loading ---- */
+.spin-wrap { display:none; text-align:center; padding:28px; color:var(--text2); font-size:13px; }
+.spin-wrap.on { display:block; }
+.spin { width:38px; height:38px; border:3px solid var(--border); border-top-color:var(--accent);
+  border-radius:50%; animation:rot .8s linear infinite; margin:0 auto 10px; }
+@keyframes rot { to { transform:rotate(360deg); } }
+
+/* ---- Error ---- */
+.err { display:none; background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.3);
+  border-radius:11px; padding:13px; font-size:13px; color:#fca5a5;
+  margin-bottom:12px; text-align:center; }
+.err.on { display:block; }
+
+/* ---- Result ---- */
+.result { display:none; background:var(--surface); border:1px solid var(--border);
+  border-radius:18px; overflow:hidden; margin-bottom:14px;
+  animation:up .3s ease; }
+.result.on { display:block; }
+@keyframes up { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:none} }
+
+.verdict { padding:18px; display:flex; align-items:center; gap:12px; }
+.verdict.safe   {background:linear-gradient(135deg,rgba(16,185,129,.15),rgba(16,185,129,.03));border-bottom:1px solid rgba(16,185,129,.2)}
+.verdict.low    {background:linear-gradient(135deg,rgba(245,158,11,.15),rgba(245,158,11,.03));border-bottom:1px solid rgba(245,158,11,.2)}
+.verdict.medium {background:linear-gradient(135deg,rgba(249,115,22,.15),rgba(249,115,22,.03));border-bottom:1px solid rgba(249,115,22,.2)}
+.verdict.danger {background:linear-gradient(135deg,rgba(239,68,68,.15),rgba(239,68,68,.03));border-bottom:1px solid rgba(239,68,68,.2)}
+
+.vic { width:52px; height:52px; border-radius:50%; display:flex; align-items:center;
+  justify-content:center; font-size:22px; flex-shrink:0; }
+.safe .vic{background:rgba(16,185,129,.2)} .low .vic{background:rgba(245,158,11,.2)}
+.medium .vic{background:rgba(249,115,22,.2)} .danger .vic{background:rgba(239,68,68,.2)}
+.vinfo h2 { font-size:19px; font-weight:800; margin-bottom:2px; }
+.safe .vinfo h2{color:var(--safe)} .low .vinfo h2{color:var(--low)}
+.medium .vinfo h2{color:var(--medium)} .danger .vinfo h2{color:var(--danger)}
+.vinfo p { font-size:12px; color:var(--text2); }
+
+.score-sec { padding:14px 18px; border-bottom:1px solid var(--border); }
+.score-lbl { display:flex; justify-content:space-between; font-size:13px; margin-bottom:7px; }
+.score-bar { height:7px; background:var(--surface2); border-radius:99px; overflow:hidden; }
+.score-fill { height:100%; border-radius:99px; width:0; transition:width .8s cubic-bezier(.34,1.56,.64,1); }
+.safe .score-fill{background:linear-gradient(90deg,var(--safe),#6ee7b7)}
+.low  .score-fill{background:linear-gradient(90deg,var(--low),#fcd34d)}
+.medium .score-fill{background:linear-gradient(90deg,var(--medium),#fb923c)}
+.danger .score-fill{background:linear-gradient(90deg,var(--danger),#f87171)}
+
+.igrid { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--border); border-bottom:1px solid var(--border); }
+.iitem { background:var(--surface); padding:11px 15px; }
+.iitem .k { font-size:10px; color:var(--text2); margin-bottom:3px; letter-spacing:.4px; }
+.iitem .v { font-size:13px; font-weight:600; direction:ltr; text-align:right; word-break:break-all; }
+.v.g{color:var(--safe)} .v.r{color:var(--danger)} .v.b{color:var(--accent)}
+
+.flags-box { margin:0 18px 14px; background:rgba(239,68,68,.08);
+  border:1px solid rgba(239,68,68,.2); border-radius:11px; padding:11px 13px; }
+.flags-box .ft { font-size:11px; color:var(--danger); font-weight:700; margin-bottom:7px; }
+.ftag { display:inline-block; background:rgba(239,68,68,.12); border:1px solid rgba(239,68,68,.2);
+  border-radius:6px; padding:3px 7px; font-size:11px; color:#fca5a5; margin:2px 2px 2px 0; }
+
+.checks-sec { padding:14px 18px; }
+.checks-ttl { font-size:11px; color:var(--text2); margin-bottom:11px; text-transform:uppercase; letter-spacing:1px; }
+.chk { display:flex; align-items:flex-start; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); }
+.chk:last-child { border-bottom:none; }
+.cdot { width:28px; height:28px; border-radius:8px; display:flex; align-items:center;
+  justify-content:center; font-size:13px; flex-shrink:0; }
+.cdot.p{background:rgba(16,185,129,.15)} .cdot.f{background:rgba(239,68,68,.15)}
+.cname { font-size:13px; font-weight:600; margin-bottom:2px; }
+.cres  { font-size:12px; color:var(--text2); line-height:1.4; }
+.cscore { margin-right:auto; font-size:11px; color:var(--danger); font-weight:700; padding-top:2px; white-space:nowrap; }
+
+/* ---- History ---- */
+.hist-card { background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:16px; margin-bottom:14px; }
+.hist-ttl { font-size:12px; color:var(--text2); margin-bottom:12px; display:flex; align-items:center; gap:7px; }
+.hitem { display:flex; align-items:center; gap:10px; padding:9px 0;
+  border-bottom:1px solid var(--border); cursor:pointer; }
+.hitem:last-child { border-bottom:none; }
+.hitem:active { opacity:.7; }
+.hdot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.hdot.safe{background:var(--safe)} .hdot.low{background:var(--low)}
+.hdot.medium{background:var(--medium)} .hdot.danger{background:var(--danger)}
+.hurl { font-size:12px; flex:1; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; direction:ltr; text-align:left; }
+.htime { font-size:10px; color:#4a5568; }
+.hscore { font-size:11px; color:var(--text2); flex-shrink:0; }
+.hempty { text-align:center; color:var(--text2); padding:24px; font-size:13px; }
+
+/* ---- About ---- */
+.about-card { background:var(--surface); border:1px solid var(--border);
+  border-radius:18px; padding:18px; margin-bottom:14px; }
+.about-card h3 { font-size:15px; font-weight:700; margin-bottom:11px; color:var(--accent); }
+.about-card p { font-size:13px; color:var(--text2); line-height:1.8; margin-bottom:8px; }
+.rrow { display:flex; align-items:center; gap:10px; background:var(--surface2);
+  border-radius:10px; padding:9px 13px; margin-bottom:7px; }
+.rdot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.rrow span { font-size:13px; }
+.rrow small { margin-right:auto; font-size:11px; color:var(--text2); }
+
+/* ---- Bottom Nav ---- */
+.bnav { position:fixed; bottom:0; left:0; right:0; background:rgba(10,14,26,.96);
+  backdrop-filter:blur(20px); border-top:1px solid var(--border);
+  display:flex; z-index:100; }
+.nbtn { flex:1; padding:10px 6px; background:none; border:none; color:var(--text2);
+  cursor:pointer; font-family:'Tajawal',sans-serif; font-size:10px;
+  display:flex; flex-direction:column; align-items:center; gap:3px; transition:color .2s; }
+.nbtn .ni { font-size:20px; }
+.nbtn.on { color:var(--accent); }
+
+/* ---- Sections ---- */
+.sec { display:none; }
+.sec.on { display:block; }
+
+@media(max-width:400px){
+  .igrid{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- ===== SCAN ===== -->
+<div id="s-scan" class="sec on">
+<div class="wrap">
+  <div class="hdr">
+    <div class="hdr-badge">🛡️ URL SECURITY DETECTOR</div>
+    <h1>كاشف الروابط<br>الأمنية</h1>
+    <p>افحص أي رابط واعرف هل هو آمن أم مزيف</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat t"><b id="st">0</b><s>إجمالي</s></div>
+    <div class="stat g"><b id="sg">0</b><s>آمنة</s></div>
+    <div class="stat o"><b id="so">0</b><s>مشبوهة</s></div>
+    <div class="stat r"><b id="sd">0</b><s>خطيرة</s></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">🔗 أدخل الرابط للفحص</div>
+    <div class="row">
+      <input type="text" id="urlIn" placeholder="https://example.com"
+             autocomplete="off" autocorrect="off" spellcheck="false">
+      <button class="btn-scan" id="btnScan">فحص</button>
+    </div>
+  </div>
+
+  <div class="err" id="errBox"></div>
+  <div class="spin-wrap" id="spinBox"><div class="spin"></div>جاري تحليل الرابط...</div>
+
+  <div class="result" id="resCard">
+    <div class="verdict" id="vBanner">
+      <div class="vic" id="vIcon"></div>
+      <div class="vinfo">
+        <h2 id="vTitle"></h2>
+        <p id="vSub"></p>
+      </div>
+    </div>
+    <div class="score-sec">
+      <div class="score-lbl"><span>نقاط المخاطرة</span><span id="scoreNum" style="font-weight:800"></span></div>
+      <div class="score-bar"><div class="score-fill" id="scoreFill"></div></div>
+    </div>
+    <div class="igrid" id="infoGrid"></div>
+    <div class="flags-box" id="flagsBox" style="display:none">
+      <div class="ft">⚑ تحذيرات:</div>
+      <div id="flagsList"></div>
+    </div>
+    <div class="checks-sec">
+      <div class="checks-ttl">تفاصيل الفحوصات</div>
+      <div id="checksList"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ===== HISTORY ===== -->
+<div id="s-history" class="sec">
+<div class="wrap">
+  <div class="hdr">
+    <div class="hdr-badge">📋 السجل</div>
+    <h1>الروابط<br>المفحوصة</h1>
+  </div>
+  <div class="hist-card">
+    <div class="hist-ttl">📊 آخر الفحوصات</div>
+    <div id="histList"><div class="hempty">لا توجد فحوصات بعد</div></div>
+  </div>
+</div>
+</div>
+
+<!-- ===== ABOUT ===== -->
+<div id="s-about" class="sec">
+<div class="wrap">
+  <div class="hdr">
+    <div class="hdr-badge">ℹ️ عن التطبيق</div>
+    <h1>كيف يعمل<br>الكاشف؟</h1>
+  </div>
+  <div class="about-card">
+    <h3>🔍 الفحوصات</h3>
+    <p>يُجري النظام 7 فحوصات على كل رابط لتحديد مدى أمانه:</p>
+    <p>🔒 HTTPS &nbsp;|&nbsp; 📜 شهادة SSL &nbsp;|&nbsp; 🌐 النطاق &nbsp;|&nbsp; 📡 عنوان IP &nbsp;|&nbsp; 🔎 كلمات مشبوهة &nbsp;|&nbsp; ⚠️ امتداد الملف &nbsp;|&nbsp; 🔄 استجابة الخادم</p>
+  </div>
+  <div class="about-card">
+    <h3>📊 مقياس المخاطر</h3>
+    <div class="rrow"><div class="rdot" style="background:var(--safe)"></div><span>آمن</span><small>0 نقطة</small></div>
+    <div class="rrow"><div class="rdot" style="background:var(--low)"></div><span>منخفض المخاطر</span><small>1 – 20 نقطة</small></div>
+    <div class="rrow"><div class="rdot" style="background:var(--medium)"></div><span>مشبوه</span><small>21 – 50 نقطة</small></div>
+    <div class="rrow"><div class="rdot" style="background:var(--danger)"></div><span>خطير</span><small>51 – 100 نقطة</small></div>
+  </div>
+  <div class="about-card">
+    <h3>💡 نصائح الأمان</h3>
+    <p>• لا تضغط على روابط من أرقام مجهولة</p>
+    <p>• تحقق دائماً من HTTPS قبل إدخال بياناتك</p>
+    <p>• الروابط المختصرة قد تخفي وجهتها الحقيقية</p>
+    <p>• البنوك والجهات الرسمية لا تطلب بياناتك عبر SMS</p>
+  </div>
+</div>
+</div>
+
+<!-- ===== NAV ===== -->
+<nav class="bnav">
+  <button class="nbtn on" id="n-scan"    onclick="nav('scan')">   <span class="ni">🔍</span> فحص</button>
+  <button class="nbtn"    id="n-history" onclick="nav('history')"><span class="ni">📋</span> السجل</button>
+  <button class="nbtn"    id="n-about"   onclick="nav('about')">  <span class="ni">ℹ️</span> عن التطبيق</button>
+</nav>
+
+<script>
+// ── Navigation ──────────────────────────────────────────
+function nav(name) {
+  document.querySelectorAll('.sec').forEach(s => s.classList.remove('on'));
+  document.querySelectorAll('.nbtn').forEach(b => b.classList.remove('on'));
+  document.getElementById('s-' + name).classList.add('on');
+  document.getElementById('n-' + name).classList.add('on');
+  if (name === 'history') loadHistory();
+  if (name === 'scan')    loadStats();
+}
+
+// ── Helpers ──────────────────────────────────────────────
+function show(id, on) { document.getElementById(id).classList.toggle('on', on); }
+function txt(id, v)   { document.getElementById(id).textContent = v; }
+function html(id, v)  { document.getElementById(id).innerHTML = v; }
+function colOf(c) { return {safe:'var(--safe)',low:'var(--low)',medium:'var(--medium)',danger:'var(--danger)'}[c]||'#fff'; }
+
+// ── Scan ─────────────────────────────────────────────────
+document.getElementById('btnScan').addEventListener('click', doScan);
+document.getElementById('urlIn').addEventListener('keydown', e => { if (e.key==='Enter') doScan(); });
+
+async function doScan() {
+  const url = document.getElementById('urlIn').value.trim();
+  if (!url) { showErr('الرجاء إدخال رابط 🔗'); return; }
+
+  showErr('');
+  show('spinBox', true);
+  show('resCard', false);
+  document.getElementById('btnScan').disabled = true;
+
+  try {
+    const res  = await fetch('/api/scan', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({url})
+    });
+    const data = await res.json();
+
+    if (data.error) { showErr('❌ ' + data.error); return; }
+    renderResult(data);
+    loadStats();
+  } catch(e) {
+    showErr('❌ تعذر الاتصال بالخادم، تأكد أن البرنامج يعمل');
+  } finally {
+    show('spinBox', false);
+    document.getElementById('btnScan').disabled = false;
+  }
+}
+
+function showErr(msg) {
+  const el = document.getElementById('errBox');
+  el.textContent = msg;
+  el.classList.toggle('on', !!msg);
+}
+
+// ── Render Result ────────────────────────────────────────
+function renderResult(d) {
+  const c = d.risk_color || 'safe';
+  const card = document.getElementById('resCard');
+
+  // Verdict
+  const ICONS  = {safe:'✅', low:'🟡', medium:'⚠️', danger:'🚨'};
+  const TITLES = {safe:'آمن', low:'منخفض المخاطر', medium:'مشبوه', danger:'خطير!'};
+  const SUBS   = {safe:'هذا الرابط يبدو آمناً ✓',
+                  low:'توجد مخاوف بسيطة',
+                  medium:'احتاط قبل فتح هذا الرابط',
+                  danger:'لا تفتح هذا الرابط أبداً!'};
+
+  const banner = document.getElementById('vBanner');
+  banner.className = 'verdict ' + c;
+  card.className   = 'result on';
+
+  txt('vIcon',  ICONS[c]);
+  txt('vTitle', TITLES[c]);
+  txt('vSub',   SUBS[c]);
+
+  // Score
+  txt('scoreNum', (d.risk_score||0) + ' / 100');
+  setTimeout(() => {
+    document.getElementById('scoreFill').style.width = (d.risk_score||0) + '%';
+  }, 80);
+
+  // Info grid
+  html('infoGrid', `
+    <div class="iitem"><div class="k">النطاق</div><div class="v b">${d.domain||'-'}</div></div>
+    <div class="iitem"><div class="k">عنوان IP</div><div class="v">${d.ip||'-'}</div></div>
+    <div class="iitem"><div class="k">HTTPS</div><div class="v ${d.is_https?'g':'r'}">${d.is_https?'نعم ✓':'لا ✗'}</div></div>
+    <div class="iitem"><div class="k">شهادة SSL</div><div class="v ${d.ssl_valid?'g':'r'}">${d.ssl_valid?'صالحة ✓':'غير صالحة ✗'}</div></div>
+    <div class="iitem"><div class="k">كود الاستجابة</div><div class="v">${d.response_code||'-'}</div></div>
+    <div class="iitem"><div class="k">وقت الفحص</div><div class="v">${(d.scan_time||'').slice(11,16)||'-'}</div></div>
+  `);
+
+  // Flags
+  const flags = d.flags || [];
+  document.getElementById('flagsBox').style.display = flags.length ? 'block' : 'none';
+  html('flagsList', flags.map(f=>`<span class="ftag">${f}</span>`).join(''));
+
+  // Checks
+  html('checksList', (d.checks||[]).map(ch=>`
+    <div class="chk">
+      <div class="cdot ${ch.passed?'p':'f'}">${ch.icon||'🔹'}</div>
+      <div style="flex:1">
+        <div class="cname">${ch.name}</div>
+        <div class="cres">${ch.result}</div>
+      </div>
+      ${(ch.score||0)>0 ? `<div class="cscore">+${ch.score}</div>` : ''}
+    </div>
+  `).join(''));
+
+  card.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+// ── History ──────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const res  = await fetch('/api/history');
+    const data = await res.json();
+    const el   = document.getElementById('histList');
+
+    if (!Array.isArray(data) || !data.length) {
+      el.innerHTML = '<div class="hempty">لا توجد فحوصات بعد</div>';
+      return;
+    }
+
+    el.innerHTML = data.map(r => `
+      <div class="hitem" onclick="reScan('${r.url.replace(/'/g,"\\'")}')">
+        <div class="hdot ${r.risk_color||'safe'}"></div>
+        <div style="flex:1;overflow:hidden">
+          <div class="hurl">${r.url}</div>
+          <div class="htime">${r.scan_time||''}</div>
+        </div>
+        <div class="hscore" style="color:${colOf(r.risk_color)}">${r.risk_score}</div>
+      </div>
+    `).join('');
+  } catch(e) {
+    html('histList','<div class="hempty">خطأ في تحميل السجل</div>');
+  }
+}
+
+function reScan(url) {
+  nav('scan');
+  document.getElementById('urlIn').value = url;
+  doScan();
+}
+
+// ── Stats ────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const res = await fetch('/api/stats');
+    const d   = await res.json();
+    txt('st', d.total  || 0);
+    txt('sg', d.safe   || 0);
+    txt('so', d.medium || 0);
+    txt('sd', d.danger || 0);
+  } catch(e) {}
+}
+
+// ── Init ─────────────────────────────────────────────────
+loadStats();
+</script>
+</body>
+</html>
